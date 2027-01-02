@@ -175,7 +175,7 @@ describe('the failure of a body and that of its cleanup', () => {
   it('stay two when they are the same value', async () => {
     const error = await caught(failing(fail(null)).run({ needs: ['v'] }, fail(null)));
     assert(error instanceof AggregateError);
-    expect(error.errors).toEqual([null, null]);
+    expect(error.errors).toEqual([null, expect.objectContaining({ cause: null })]);
     expect(error.cause).toBeNull();
   });
 

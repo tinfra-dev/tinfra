@@ -200,6 +200,9 @@ export const jobProvider: Provider<JobConfig, { log: string }> & {
       async ready() {
         const status = await child.exit;
         if (status.code === 0) return;
+        // The end of the output may still be in the pipes: stopping the guard reads them out. `release`
+        // stops it again, and reports it if that fails.
+        await release(child, context.signal).catch(() => undefined);
         const tail = (await readFile(log, 'utf8').catch(() => ''))
           .split('\n')
           .slice(-20)

@@ -18,3 +18,4 @@ When several apply, the first of 130, 3, 2 and 1 wins. Before, every failure exi
 - A foreign error shows its name, code and position, as in `caused by: ReferenceError at tinfra.config.ts:3:16`, also with `--verbose`. Its message can hold a secret; code that calls Tinfra still finds the whole error in `cause`.
 - URL credentials and bearer tokens are masked in what the CLI prints.
 - `TinfraError.diagnose(value)` returns a bounded, data-only description of any failure, safe to send to another process.
+- A `job` that fails always shows the end of its output; before, it could be missing.
