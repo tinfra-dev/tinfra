@@ -1,4 +1,5 @@
 import type {
+  ExchangeCapture,
   RawWebEvent,
   WebBrowser,
   WebContext,
@@ -20,6 +21,10 @@ export interface Faults {
   readonly leakOnAbort?: true;
   /** Every event goes to every context. */
   readonly shareEvents?: true;
+  /** Pages declare exchange capture, which never reports. */
+  readonly deafCapture?: true;
+  /** Disposing the deaf capture rejects. */
+  readonly stuckCapture?: true;
   /** `newPage` rejects. */
   readonly newPageFails?: true;
 }
@@ -75,6 +80,19 @@ interface State {
 
 const unavailable = () => Promise.reject(new Error('the fixture has no elements'));
 
+const deafCapture: ExchangeCapture = {
+  bodies: { request: true, response: true },
+  arm: () => Promise.resolve({ [Symbol.asyncDispose]: () => Promise.resolve() }),
+};
+
+const undetachable: ExchangeCapture = {
+  bodies: deafCapture.bodies,
+  arm: () =>
+    Promise.resolve({
+      [Symbol.asyncDispose]: () => Promise.reject(new Error('detach failed')),
+    }),
+};
+
 function page(push: (event: RawWebEvent) => void, faults: Faults): Promise<WebPage<Native>> {
   if (faults.newPageFails) return Promise.reject(new Error('newPage failed'));
   const native: Native = { visited: [] };
@@ -86,8 +104,9 @@ function page(push: (event: RawWebEvent) => void, faults: Faults): Promise<WebPa
       push({ kind: 'request', id, method: 'GET', url, resource: 'document', headers: {} });
       return Promise.resolve();
     },
+    // A deaf capture is only reached by a page whose button can be clicked.
     locate: () => ({
-      click: unavailable,
+      click: faults.deafCapture ? () => Promise.resolve() : unavailable,
       fill: unavailable,
       text: unavailable,
       waitFor: unavailable,
@@ -99,6 +118,7 @@ function page(push: (event: RawWebEvent) => void, faults: Faults): Promise<WebPa
       linksTruncated: false,
     }),
     url: () => native.visited.at(-1) ?? 'about:blank',
+    ...(faults.deafCapture ? { exchanges: faults.stuckCapture ? undetachable : deafCapture } : {}),
   });
 }
 
