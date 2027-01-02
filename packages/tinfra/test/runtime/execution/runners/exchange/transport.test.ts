@@ -131,3 +131,23 @@ it.each([
   expect(String(error)).toContain('not a connection');
   expect(String(error)).not.toContain('do-not-print');
 });
+
+it('keeps a valid report of a worker, and refuses what it cannot trust', async () => {
+  await using host = await serveRun(source());
+  const { run } = parts(host.connection);
+  const report = (event: object, version = 1) =>
+    send(host.connection, {
+      path: '/v1/report',
+      body: JSON.stringify({ version, run, request: 'r', event }),
+    });
+  expect(host.reports()).toEqual({ category: 0, unclosed: false });
+  expect((await report({ kind: 'open', owner: 'a' })).status).toBe(204);
+  expect(host.reports().unclosed).toBe(true);
+  for (const category of [1, 3, 2])
+    expect((await report({ kind: 'failed', category })).status).toBe(204);
+  for (const corrupt of [4, '3', undefined])
+    expect((await report({ kind: 'failed', category: corrupt })).status).toBe(400);
+  expect((await report({ kind: 'closed', owner: 'a' }, 2)).status).toBe(400);
+  // The highest wins, whatever came after it.
+  expect(host.reports()).toEqual({ category: 3, unclosed: true });
+});

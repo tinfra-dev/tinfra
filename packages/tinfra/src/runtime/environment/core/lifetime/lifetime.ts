@@ -42,6 +42,24 @@ interface Owned {
   readonly scope?: Scope.Scope;
 }
 
+const released = Symbol.for('tinfra.releaseFailure');
+
+const marked = (error: unknown) =>
+  typeof error === 'object' &&
+  error !== null &&
+  Reflect.defineProperty(error, released, { value: true, configurable: true });
+
+/**
+ * Marks what releasing threw: a failed release is an infrastructure failure, whatever its code. What
+ * cannot be marked is wrapped.
+ */
+export function releaseFailure(error: unknown): unknown {
+  if (marked(error)) return error;
+  const wrapped = new Error('A release failed', { cause: error });
+  marked(wrapped);
+  return wrapped;
+}
+
 export function own<A>(
   lifetime: Lifetime,
   acquireValue: Effect.Effect<A, SessionError>,
@@ -59,7 +77,7 @@ export function own<A>(
       }).pipe(
         Effect.catch((error) =>
           Effect.sync(() => {
-            lifetime.errors.push(error);
+            lifetime.errors.push(releaseFailure(error));
           }),
         ),
       ),

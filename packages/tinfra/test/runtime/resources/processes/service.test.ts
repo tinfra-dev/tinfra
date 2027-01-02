@@ -268,6 +268,20 @@ describe('a job', () => {
     expect(String(error.cause)).toContain('ENOENT');
   });
 
+  it('shows what each of many jobs wrote right before failing', async () => {
+    const command = node('console.log("no such table"); process.exit(3)');
+    const shown = await Promise.all(
+      Array.from({ length: 20 }, async () => {
+        const error: unknown = await withSession(
+          { migrate: job({ command }) },
+          async () => 'ran',
+        ).catch((e: unknown) => e);
+        return error instanceof ResourceError && String(error.cause).includes('no such table');
+      }),
+    );
+    expect(shown).not.toContain(false);
+  });
+
   it('fails the session with the exit status and the end of its output, before anything depends on it starts', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'tinfra-job-'));
     const marker = join(dir, 'started');

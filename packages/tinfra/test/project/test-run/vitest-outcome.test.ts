@@ -114,3 +114,11 @@ it('passes a passing run and fails a failing test, whatever else the project sen
     expect.objectContaining({ message: 'Vitest test run failed' }),
   );
 }, 30_000);
+
+const exitCode = (result: unknown): unknown =>
+  Object.getOwnPropertyDescriptor(result, Symbol.for('tinfra.exitCode'))?.value;
+
+it('asks for 3 when the worker ends badly, also after failed tests', async () => {
+  expect(exitCode(await run('test: {}', failing))).toBe(1);
+  expect(exitCode(await run(onClose('process.exitCode = 7;'), failing))).toBe(3);
+}, 30_000);

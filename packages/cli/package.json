@@ -16,7 +16,8 @@
     "tinfra-cli": "./dist/commands/bin.js"
   },
   "files": [
-    "dist"
+    "dist",
+    "!dist/**/*.d.ts"
   ],
   "type": "module",
   "exports": {},

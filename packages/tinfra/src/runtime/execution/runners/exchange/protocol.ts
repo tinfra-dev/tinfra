@@ -2,7 +2,11 @@ import { Schema } from 'effect';
 
 /** The one version this build speaks; another one is refused, never guessed at. */
 export const version = 1;
-export const routes = { acquire: '/v1/acquire', watch: '/v1/watch' };
+export const routes = {
+  acquire: '/v1/acquire',
+  watch: '/v1/watch',
+  report: '/v1/report',
+};
 export const maxBodyBytes = 64 * 1024;
 
 const connection = Schema.Struct({
@@ -34,10 +38,23 @@ const reply = Schema.Union([
   }),
 ]);
 
+const event = Schema.Union([
+  Schema.Struct({
+    kind: Schema.Literals(['open', 'closed']),
+    owner: Schema.String,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal('failed'),
+    category: Schema.Literals([0, 1, 2, 3]),
+  }),
+]);
+const report = Schema.Struct({ ...head, event });
+
 const strict = { onExcessProperty: 'error' } as const;
 
 /** Each returns an `Option`: what does not match exactly is not a message of this protocol. */
 export const readConnection = Schema.decodeUnknownOption(Schema.fromJsonString(connection), strict);
 export const readRequest = Schema.decodeUnknownOption(Schema.fromJsonString(request), strict);
 export const readWatch = Schema.decodeUnknownOption(Schema.fromJsonString(watch), strict);
+export const readReport = Schema.decodeUnknownOption(Schema.fromJsonString(report));
 export const readReply = Schema.decodeUnknownOption(Schema.fromJsonString(reply), strict);

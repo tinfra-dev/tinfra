@@ -2,9 +2,9 @@ import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { createServer } from 'node:http';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import { Effect, Option } from 'effect';
-import { TinfraError } from '../../../errors';
+import { higher, TinfraError, type Category } from '../../../errors';
 import type { CloseOptions, SessionOutputs } from '../../../environment/types';
-import { maxBodyBytes, readRequest, readWatch, routes, version } from './protocol';
+import { maxBodyBytes, readReport, readRequest, readWatch, routes, version } from './protocol';
 
 /** What a host serves. `close` releases it and rejects what is still being acquired. */
 export interface Source {
@@ -14,7 +14,16 @@ export interface Source {
   close(options?: CloseOptions): Promise<void>;
 }
 
+/** What the workers told about their test files. */
+export interface Reports {
+  /** The highest category of the failures of the files; see `categoryOf`. */
+  readonly category: Category;
+  /** Some file opened and never said that it closed. */
+  readonly unclosed: boolean;
+}
+
 export interface Served extends AsyncDisposable {
+  reports(): Reports;
   /** All a worker needs, and a secret: never log it or put it in the environment of an application. */
   readonly connection: string;
   /** Ends the run: the token expires at once, then the source closes. Same result when repeated. */
@@ -30,6 +39,8 @@ interface Run {
   readonly source: Source;
   /** The workers that wait to be told that the run failed. */
   readonly watching: Set<Reply>;
+  category: Category;
+  readonly open: Set<string>;
   expired: boolean;
 }
 
@@ -63,7 +74,10 @@ function refuse(response: ServerResponse, status: number): void {
  * an idle timeout of the runtime from cutting a long start.
  */
 function replying(response: ServerResponse, head: object): Reply {
-  response.writeHead(200, { 'content-type': 'application/json', connection: 'close' });
+  response.writeHead(200, {
+    'content-type': 'application/json',
+    connection: 'close',
+  });
   response.flushHeaders();
   const beat = setInterval(() => response.write(' '), 3000);
   response.once('close', () => clearInterval(beat));
@@ -102,18 +116,35 @@ function read(run: Run, route: string, body: string): Asked | undefined {
   return value?.run === run.id ? value : undefined;
 }
 
+/** Keeps a valid report; anything else is refused and changes nothing. */
+function receive(run: Run, body: string, response: ServerResponse): void {
+  const told = Option.getOrUndefined(readReport(body));
+  if (told?.run !== run.id) return refuse(response, 400);
+  const { event } = told;
+  if (event.kind === 'failed') {
+    run.category = higher(run.category, event.category);
+  } else if (event.kind === 'open') run.open.add(event.owner);
+  else run.open.delete(event.owner);
+  return refuse(response, 204);
+}
+
 async function answer(run: Run, incoming: IncomingMessage, response: ServerResponse) {
   const route = incoming.url ?? '';
-  const known = route === routes.acquire || route === routes.watch;
+  const known = Object.values(routes).includes(route);
   if (incoming.method !== 'POST' || !known) return refuse(response, 404);
   // Before the body is read: a caller without the token gets nothing parsed.
   if (!authorized(run, incoming.headers.authorization)) return refuse(response, 401);
   const body = await bodyOf(incoming);
   if (body === undefined) return refuse(response, 413);
+  if (route === routes.report) return receive(run, body, response);
   const asked = read(run, route, body);
   if (!asked) return refuse(response, 400);
   if (run.expired) return refuse(response, 401);
-  const reply = replying(response, { version, run: run.id, request: asked.request });
+  const reply = replying(response, {
+    version,
+    run: run.id,
+    request: asked.request,
+  });
   if (!asked.names) return watch(run, response, reply);
   return run.source.acquire(asked.names).then(
     (outputs) => reply({ outputs }),
@@ -161,6 +192,8 @@ export async function serveRun(
     authorization: Buffer.from(`Bearer ${token}`),
     source,
     watching: new Set(),
+    category: 0,
+    open: new Set(),
     expired: false,
   };
   const server = createServer((incoming, response) => {
@@ -177,5 +210,9 @@ export async function serveRun(
   signal?.addEventListener('abort', abort, { once: true });
   if (signal?.aborted) abort();
   const connection = JSON.stringify({ version, port, run: run.id, token });
-  return { connection, close, [Symbol.asyncDispose]: () => close() };
+  const reports = () => ({
+    category: run.category,
+    unclosed: run.open.size > 0,
+  });
+  return { connection, reports, close, [Symbol.asyncDispose]: () => close() };
 }
