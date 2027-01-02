@@ -121,6 +121,14 @@ async function reported<A>(window: ObservationWindow, observing: Promise<A>): Pr
   return result;
 }
 
+/** A map takes none of the options that are about one operation. */
+function refuseSingle(options: Options): void {
+  const single = (['capture', 'request', 'match'] as const).find(
+    (name) => options[name] !== undefined,
+  );
+  if (single) throw new TypeError(`observe: a map of operations takes no ${single}`);
+}
+
 /** `observe` for one page; observations of the same page exclude each other's requests. */
 export function observer(target: ObservedTarget): BrowserObserver;
 export function observer(target: ObservedTarget) {
@@ -131,6 +139,7 @@ export function observer(target: ObservedTarget) {
         const [result] = await observed(target, { slots, action, options });
         return result;
       }
+      refuseSingle(options);
       // Read once: the action may change the map.
       const named = Object.entries(operations);
       const slots = named.map(([key, operation]) =>

@@ -119,6 +119,7 @@ function networkSession(page: Page, session: CDPSession): NetworkSession {
       session.on('Network.requestWillBeSent', handlers.requestWillBeSent);
       session.on('Network.requestServedFromCache', handlers.requestServedFromCache);
       session.on('Network.responseReceived', handlers.responseReceived);
+      session.on('Network.requestWillBeSentExtraInfo', handlers.requestWillBeSentExtraInfo);
       session.on('Network.responseReceivedExtraInfo', handlers.responseReceivedExtraInfo);
       session.on('Network.dataReceived', handlers.dataReceived);
       session.on('Network.loadingFinished', handlers.loadingFinished);

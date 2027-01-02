@@ -203,6 +203,11 @@ Portable locators SHALL resolve at use time, retain semantic preference and stri
 - **WHEN** releasing a capture fails, after a success or after another failure
 - **THEN** the observation rejects and says so, and an earlier failure stays first and in `cause`
 
+#### Scenario: The browser stops answering
+
+- **WHEN** starting or releasing a capture never settles
+- **THEN** the deadline or the signal still ends the observation, with at most two more seconds for the release; a capture that starts late is released, and the page can be observed again
+
 #### Scenario: A multipart request body
 
 - **WHEN** an observation asks for the request body and the page sends multipart data
@@ -215,7 +220,7 @@ Portable locators SHALL resolve at use time, retain semantic preference and stri
 
 ### Requirement: Select the origin of an observed operation
 
-A request SHALL qualify only on the origin the page is on when the observation starts unless `match.origin` names another http(s) origin. A value with a path, query, fragment or credentials SHALL reject before the action. A map takes no `match`. Selector overlap SHALL consider the origin. A CORS preflight SHALL NOT qualify, and a response that CORS blocks is not a result.
+A request SHALL qualify only on the origin the page is on when the observation starts unless `match.origin` names another http(s) origin. A value with a path, query, fragment or credentials SHALL reject before the action. A map SHALL reject `match`, `request` and `capture` before the action. Selector overlap SHALL consider the origin. A CORS preflight SHALL NOT qualify, and a response that CORS blocks is not a result.
 
 #### Scenario: An API on another origin
 

@@ -64,5 +64,15 @@ export async function either(page: ObservedPage, flag: boolean, widened: WebOper
   await page.observe(widened, click);
   // @ts-expect-error nor in a map
   await page.observe({ widened }, click);
+  // Options about one operation, even when they are not written inline.
+  const metadata = { timeoutMs: 1000, capture: 'metadata' as const };
+  // @ts-expect-error a map takes no capture
+  await page.observe({ cart }, click, metadata);
+  const matching = { timeoutMs: 1000, match: { origin: 'http://localhost:1' } };
+  // @ts-expect-error a map takes no match
+  await page.observe({ cart }, click, matching);
+  const requested = { timeoutMs: 1000, request: {} };
+  // @ts-expect-error a map takes no request
+  await page.observe({ cart }, click, requested);
   return { status, accept, nothing, keyed, seen };
 }

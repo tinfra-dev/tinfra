@@ -23,6 +23,8 @@ export interface Faults {
   readonly shareEvents?: true;
   /** Pages declare exchange capture, which never reports. */
   readonly deafCapture?: true;
+  /** Disposing the deaf capture rejects. */
+  readonly stuckCapture?: true;
   /** `newPage` rejects. */
   readonly newPageFails?: true;
 }
@@ -83,6 +85,14 @@ const deafCapture: ExchangeCapture = {
   arm: () => Promise.resolve({ [Symbol.asyncDispose]: () => Promise.resolve() }),
 };
 
+const undetachable: ExchangeCapture = {
+  bodies: deafCapture.bodies,
+  arm: () =>
+    Promise.resolve({
+      [Symbol.asyncDispose]: () => Promise.reject(new Error('detach failed')),
+    }),
+};
+
 function page(push: (event: RawWebEvent) => void, faults: Faults): Promise<WebPage<Native>> {
   if (faults.newPageFails) return Promise.reject(new Error('newPage failed'));
   const native: Native = { visited: [] };
@@ -108,7 +118,7 @@ function page(push: (event: RawWebEvent) => void, faults: Faults): Promise<WebPa
       linksTruncated: false,
     }),
     url: () => native.visited.at(-1) ?? 'about:blank',
-    ...(faults.deafCapture ? { exchanges: deafCapture } : {}),
+    ...(faults.deafCapture ? { exchanges: faults.stuckCapture ? undetachable : deafCapture } : {}),
   });
 }
 

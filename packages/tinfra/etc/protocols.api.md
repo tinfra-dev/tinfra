@@ -1393,7 +1393,11 @@ export interface BrowserObserver {
      * the exchange cannot be proved; nothing is sent again.
      */
     readonly observe: {
-        <const G extends Readonly<Record<string, WebOperation>>>(operations: keyof G extends never ? never : G & Declared<G[keyof G]>, action: BrowserAction, options?: HttpRequestOptions): Promise<{
+        <const G extends Readonly<Record<string, WebOperation>>>(operations: keyof G extends never ? never : G & Declared<G[keyof G]>, action: BrowserAction, options?: HttpRequestOptions & {
+            readonly capture?: never;
+            readonly request?: never;
+            readonly match?: never;
+        }): Promise<{
             readonly [K in keyof G]: WebResult<G[K]>;
         }>;
         <O extends WebOperation, B extends StandardSchemaV1>(operation: O & Declared<O>, action: BrowserAction, options: ObserveOptions & {

@@ -1,6 +1,15 @@
 import type { ExchangeLimits, ExchangeListener } from './exchange';
 import type { NetworkHandlers, NetworkSession } from './capture-events';
-import { bodiless, contentType, finished, redirected, whileOpen, type Hop } from './capture-hop';
+import {
+  bodiless,
+  contentLength,
+  contentType,
+  finished,
+  redirected,
+  sentWhole,
+  whileOpen,
+  type Hop,
+} from './capture-hop';
 
 /** What is known about one native request ID; redirects reuse it. */
 interface Native {
@@ -8,6 +17,8 @@ interface Native {
   readonly wire: number[];
   /** Wire statuses still to arrive for hops that ended before them. */
   owed: number;
+  /** The latest `content-length` the request went out with. */
+  length?: number | undefined;
   hop?: Hop | undefined;
 }
 
@@ -54,8 +65,13 @@ class Capture implements NetworkHandlers {
     if (!claimed) return;
     const slot = whileOpen(claimed, () => !this.done);
     const type = contentType(request.headers);
-    const hasPostData = request.hasPostData === true;
-    native.hop = { slot, hasPostData, bytes: 0, ...(type ? { requestContentType: type } : {}) };
+    native.hop = {
+      slot,
+      hasPostData: request.hasPostData === true,
+      postData: slot.request ? sentWhole(request.postDataEntries) : undefined,
+      bytes: 0,
+      ...(type ? { requestContentType: type } : {}),
+    };
   };
 
   private redirect(
@@ -69,6 +85,10 @@ class Capture implements NetworkHandlers {
     native.hop = undefined;
     if (hop) redirected(hop, response, wire);
   }
+
+  requestWillBeSentExtraInfo: NetworkHandlers['requestWillBeSentExtraInfo'] = (event) => {
+    if (!this.done) this.native(event.requestId).length = contentLength(event.headers);
+  };
 
   requestServedFromCache: NetworkHandlers['requestServedFromCache'] = ({ requestId }) => {
     const hop = this.ids.get(requestId)?.hop;
@@ -130,14 +150,23 @@ class Capture implements NetworkHandlers {
     if (!native || !hop?.finished) return;
     if (hop.expectsExtra && !native.wire.length) return;
     this.ids.delete(requestId);
-    const reading = { session: this.session, requestId, maxBytes: this.limits.maxBodyBytes };
+    const reading = {
+      session: this.session,
+      requestId,
+      maxBytes: this.limits.maxBodyBytes,
+      declared: native.length,
+    };
     void finished(hop, native.wire.shift(), reading);
   }
 }
 
 /**
- * Captures through one DevTools session until disposed. The browser bounds what it buffers, so no
- * body is ever materialized past the limit: nothing is re-fetched, patched or intercepted.
+ * Captures through one DevTools session until disposed; nothing is re-fetched, patched or
+ * intercepted.
+ *
+ * A response is bounded while it arrives. A request body comes with its event up to the limit, and
+ * is not asked for when its `content-length` is over it. Without that header the size is unknown
+ * until the browser answers, and an upload over the limit is held here whole before it is refused.
  */
 export async function captureNetwork(
   session: NetworkSession,

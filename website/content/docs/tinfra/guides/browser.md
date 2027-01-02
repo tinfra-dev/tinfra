@@ -126,6 +126,8 @@ When two pages of a contract share a route pattern, give them a `marker`: the ID
 
 `page.observe` runs one action and returns the HTTP exchange it made the page perform, validated against your contract. Tinfra only watches: it sends, replays and modifies nothing. Pages from `web.launch` and views from `client.open` both have it.
 
+The example needs [zod](https://zod.dev) (`npm install --save-dev zod`) and your own shop running on port 3000: a `/checkout` page whose "Pay" button calls the operations of the contract.
+
 ```ts title="checkout.ts"
 import { playwright } from 'tinfra/engines';
 import { web } from 'tinfra/protocols';

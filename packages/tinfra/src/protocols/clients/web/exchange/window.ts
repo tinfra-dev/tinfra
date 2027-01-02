@@ -1,5 +1,5 @@
 import { Effect } from 'effect';
-import { attempt } from '../driver';
+import { attempt, run } from '../driver';
 import type {
   ExchangeCapture,
   ExchangeEnd,
@@ -32,6 +32,47 @@ function deferred<A>() {
   // Awaited only while the window is open; a later rejection is nobody's.
   promise.catch(() => undefined);
   return { promise, resolve, reject };
+}
+
+type Release = (error: unknown) => void;
+
+/**
+ * Waits only so long for the capture to be released. It runs on its own: a fiber that is being
+ * interrupted could not time out its finalizer.
+ */
+function dispose(capture: AsyncDisposable) {
+  const duration = captureLimits.releaseTimeoutMs;
+  const bounded = attempt(async () => await capture[Symbol.asyncDispose]()).pipe(
+    Effect.timeoutOrElse({
+      duration,
+      orElse: () => Effect.fail(new Error(`disposing did not complete within ${duration}ms`)),
+    }),
+  );
+  return attempt(() => run(bounded));
+}
+
+/**
+ * The capture `arm` gives, released with the scope. Neither browser call can hold the scope open: a
+ * pending `arm` is left behind, and what it returns later is disposed.
+ */
+function armed(arm: () => Promise<AsyncDisposable>, failed: Release) {
+  return Effect.acquireRelease(
+    Effect.sync(() => {
+      const held: { capture?: AsyncDisposable; left?: true } = {};
+      const ready = arm().then(async (capture) => {
+        // Nobody is left to tell whether a late one could be disposed.
+        if (held.left) await capture[Symbol.asyncDispose]();
+        else held.capture = capture;
+      });
+      ready.catch(() => undefined);
+      return { held, ready };
+    }),
+    ({ held }) =>
+      Effect.suspend(() => {
+        held.left = true;
+        return held.capture ? dispose(held.capture) : Effect.void;
+      }).pipe(Effect.catch((error) => Effect.sync(() => failed(error)))),
+  ).pipe(Effect.andThen(({ ready }) => attempt(() => ready)));
 }
 
 /** Admits candidates from native request start until it is sealed. */
@@ -134,12 +175,9 @@ export class ObservationWindow implements ExchangeListener {
       [attempt(async () => await action()), attempt(() => this.complete.promise)],
       { concurrency: 'unbounded' },
     );
-    return Effect.acquireRelease(
-      attempt(() => capture.arm(this, limits)),
-      (armed) =>
-        attempt(async () => await armed[Symbol.asyncDispose]()).pipe(
-          Effect.catch((error) => Effect.sync(() => this.unreleased.push(error))),
-        ),
+    return armed(
+      async () => await capture.arm(this, limits),
+      (error) => this.unreleased.push(error),
     ).pipe(
       Effect.andThen(
         Effect.raceFirst(

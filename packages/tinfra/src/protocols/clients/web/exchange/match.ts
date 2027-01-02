@@ -21,9 +21,13 @@ const spelled = (literal: string) => new URL(`http://path/_${literal}`).pathname
 
 function segment(text: string): Segment {
   if (!parameter.test(text)) return spelled(text);
-  const literals = text.split(new RegExp(parameter, 'g'));
-  const escaped = literals.map((part) => spelled(part).replace(/[.*+?^$()|[\]\\]/g, '\\$&'));
-  return new RegExp(`^${escaped.join('[^/]+')}$`);
+  // Adjacent parameters become one wildcard: several in a row would backtrack over each other.
+  const pieces = text.split(new RegExp(`((?:${parameter.source})+)`));
+  const pattern = pieces.map((piece, at) => {
+    if (at % 2 === 0) return spelled(piece).replace(/[.*+?^$()|[\]\\]/g, '\\$&');
+    return `[^/]{${piece.match(new RegExp(parameter, 'g'))?.length},}`;
+  });
+  return new RegExp(`^${pattern.join('')}$`);
 }
 
 // Added by the network stack: Chromium reports a request without them.

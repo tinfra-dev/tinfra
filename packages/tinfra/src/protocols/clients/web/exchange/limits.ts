@@ -11,6 +11,8 @@ export const captureLimits = Object.freeze({
   browserBufferFactor: 4,
   /** Events kept while their request is not yet known. The oldest are discarded. */
   maxPendingEvents: 1024,
+  /** The longest an observation waits for its capture to be disposed. */
+  releaseTimeoutMs: 2000,
   /** Action, exchanges and validation together, unless `timeoutMs` says otherwise. */
   timeoutMs: 30_000,
 });

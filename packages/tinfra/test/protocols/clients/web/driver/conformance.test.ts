@@ -200,4 +200,19 @@ describe('a deaf capture', () => {
     if (!check) throw new Error(`missing check ${name}`);
     await expect(check.run()).rejects.toThrow(rule);
   });
+
+  it('keeps the broken rule first when releasing the capture fails too', async () => {
+    const memory = memoryDriver({ deafCapture: true, stuckCapture: true });
+    const check = runWebDriverConformance(memory.driver, {
+      fixture: { url: 'http://fixture.test/' },
+      timeoutMs: 50,
+    }).find((item) => item.name === 'reports each captured exchange once, with its provenance');
+    if (!check) throw new Error('fixture check missing');
+    const rule = 'a capture must end the exchange it claimed';
+    await expect(check.run()).rejects.toMatchObject({
+      message: `${rule}; releasing the capture failed too`,
+      cause: { message: rule },
+      errors: [{ message: rule }, { message: 'detach failed' }],
+    });
+  });
 });

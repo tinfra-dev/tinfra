@@ -88,11 +88,19 @@ async function whileArmed(
     maxPendingEvents: 1024,
     bufferBytes: largest * 4,
   });
+  const release = async () => await armed[Symbol.asyncDispose]();
   try {
     await use();
-  } finally {
-    await armed[Symbol.asyncDispose]();
+  } catch (error) {
+    await release().catch((failure: unknown) => {
+      const message = error instanceof Error ? error.message : String(error);
+      throw new AggregateError([error, failure], `${message}; releasing the capture failed too`, {
+        cause: error,
+      });
+    });
+    throw error;
   }
+  await release();
 }
 
 /** Arms, sends once and reports what the capture heard until the exchange ended. */

@@ -6,7 +6,9 @@ const routes: Parameters<typeof startOrigin>[0] = {
   '/orders': json(201, { orderId: 7 }, 300),
   '/cart': (_request, response) => void response.writeHead(204).end(),
   '/payments/authorize': json(200, { accepted: true }, 100),
-  '/refused': json(409, { reason: 'stock' }),
+  // Says which tenant it refused.
+  '/refused': (request, response) =>
+    send(response, 409, JSON.stringify({ reason: String(request.headers['x-tenant']) })),
   '/teapot': json(418, {}),
   '/broken': (_request, response) => send(response, 201, '{"orderId":'),
   '/moved': (_request, response) => void response.writeHead(307, { location: '/orders' }).end(),

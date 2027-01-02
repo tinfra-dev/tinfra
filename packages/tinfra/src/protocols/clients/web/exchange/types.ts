@@ -72,7 +72,11 @@ export interface BrowserObserver {
     <const G extends Readonly<Record<string, WebOperation>>>(
       operations: keyof G extends never ? never : G & Declared<G[keyof G]>,
       action: BrowserAction,
-      options?: HttpRequestOptions,
+      options?: HttpRequestOptions & {
+        readonly capture?: never;
+        readonly request?: never;
+        readonly match?: never;
+      },
     ): Promise<{ readonly [K in keyof G]: WebResult<G[K]> }>;
     <O extends WebOperation, B extends StandardSchemaV1>(
       operation: O & Declared<O>,

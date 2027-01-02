@@ -95,7 +95,7 @@ describe.each(drivers)('%s observation window', (_name, driver) => {
     const result = await page.observe({ ...order, path: '/refused' }, script(page, both), {
       match: { headers: { 'X-Tenant': 'b' } },
     });
-    expect(result.expectStatus(409).data.reason).toBe('stock');
+    expect(result.expectStatus(409).data.reason).toBe('b');
   }, 60_000);
 
   it('treats a redirect as a sequence of exchanges', async () => {

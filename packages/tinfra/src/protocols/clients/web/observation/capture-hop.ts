@@ -6,6 +6,8 @@ export interface Hop {
   readonly slot: ExchangeSlot;
   readonly requestContentType?: string;
   readonly hasPostData: boolean;
+  /** The whole request body, when the browser sent it with the request. */
+  readonly postData?: Uint8Array | undefined;
   response?: NetworkResponse;
   expectsExtra?: boolean;
   servedFromCache?: boolean;
@@ -68,16 +70,41 @@ interface Reading {
   readonly session: NetworkSession;
   readonly requestId: string;
   readonly maxBytes: number;
+  /** The request's `content-length`, when the browser reported one. */
+  readonly declared: number | undefined;
+}
+
+export function contentLength(headers: Readonly<Record<string, string>>): number | undefined {
+  const found = Object.entries(headers).find(([name]) => name.toLowerCase() === 'content-length');
+  return found ? Number(found[1]) : undefined;
+}
+
+/** The body the request event carries, if it carries all of it. */
+export function sentWhole(
+  entries: readonly { readonly bytes?: string }[] | undefined,
+): Uint8Array | undefined {
+  if (!entries?.length || entries.some((entry) => entry.bytes === undefined)) return undefined;
+  return Buffer.concat(entries.map((entry) => Buffer.from(entry.bytes ?? '', 'base64')));
+}
+
+function within(bytes: number, maxBytes: number): void {
+  if (bytes > maxBytes) throw new Error(`a body exceeds ${maxBytes} bytes`);
 }
 
 function decoded(text: string, base64: boolean | undefined, maxBytes: number): Uint8Array {
   const bytes = Buffer.from(text, base64 ? 'base64' : 'utf8');
-  if (bytes.byteLength > maxBytes) throw new Error(`a body exceeds ${maxBytes} bytes`);
+  within(bytes.byteLength, maxBytes);
   return bytes;
 }
 
-async function requestBody(hop: Hop, { session, requestId, maxBytes }: Reading) {
+async function requestBody(hop: Hop, { session, requestId, maxBytes, declared }: Reading) {
   if (!hop.hasPostData) return new Uint8Array();
+  if (hop.postData) {
+    within(hop.postData.byteLength, maxBytes);
+    return hop.postData;
+  }
+  // Asking would bring the whole upload here before it could be refused.
+  if (declared !== undefined) within(declared, maxBytes);
   const read = await session.requestBody(requestId);
   return decoded(read.postData, read.base64Encoded, maxBytes);
 }
