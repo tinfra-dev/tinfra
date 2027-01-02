@@ -22,7 +22,7 @@ There is no `tinfra.config.ts` in the current directory. Change to the directory
 
 ### Cannot load tinfra.config.ts: it failed while it was evaluated
 
-The configuration has a syntax error, imports something that does not exist or throws. The `caused by:` line says which kind of error it is and where, as in `ReferenceError at tinfra.config.ts:3:16`. Its message is not printed, because it can hold a secret. To read it, run `node -e "import('./tinfra.config.ts')"`, which prints it whole.
+The configuration has a syntax error, imports something that does not exist or throws. The `caused by:` line says which kind of error it is and where, as in `ReferenceError at tinfra.config.ts:3:16`. Its message is not printed, because it can hold a secret. To read it, run `node -e "import('./tinfra.config.ts')"`, which prints it whole. Node needs the extension in relative imports, such as `./dep.ts`: without it, this command stops there with `ERR_MODULE_NOT_FOUND`.
 
 ### Failed to resolve "tinfra"
 

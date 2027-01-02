@@ -1,6 +1,7 @@
 export { open, tinfra } from './tinfra';
 export { selectedResources, cancelStarting, reportedBy, startedOutputs } from './core';
 export type { MissingBinary } from '../resources';
+export { categoryOf, type Category } from '../errors';
 export type {
   Bindings,
   ClientBinding,

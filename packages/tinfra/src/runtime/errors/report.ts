@@ -22,10 +22,13 @@ export interface Notes {
   truncated: boolean;
 }
 
-/** One line of Tinfra's own report: bounded, without URL credentials and bearer tokens. */
+/**
+ * One line of Tinfra's own report: bounded, without URL credentials and bearer tokens. A token has
+ * at least 8 characters: a shorter minimum would mask prose such as "Bearer auth failed".
+ */
 function line(value: string, notes: Notes): string {
   const masked = value
-    .replaceAll(/\b([a-z][\w+.-]*:\/\/)[^\s/?#'"]*@/gi, '$1***@')
+    .replaceAll(/\b([a-z][\w+.-]*:\/\/)[^\s/?#"]*@/gi, '$1***@')
     .replaceAll(/\bBearer\s+[\w.~+/=-]{8,}/gi, 'Bearer ***');
   if (masked.length <= maxText) return masked;
   notes.truncated = true;

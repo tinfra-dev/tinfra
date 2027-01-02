@@ -136,7 +136,7 @@ export function attachHost(connection: string, lost: (error: TinfraError) => voi
 /** What a worker tells about one test file. */
 export type Told =
   | { readonly kind: 'open' | 'closed'; readonly owner: string }
-  | { readonly kind: 'failed'; readonly diagnostic: object };
+  | { readonly kind: 'failed'; readonly category: 0 | 1 | 2 | 3 };
 
 /** Never rejects and never waits long: a report that is lost leaves the run failed as it was. */
 export async function tellHost(connection: string, event: Told): Promise<void> {

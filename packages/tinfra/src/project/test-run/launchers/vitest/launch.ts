@@ -117,7 +117,8 @@ function runError(
   { transport, exit }: { readonly transport: Error | undefined; readonly exit: ExitCode },
 ): unknown {
   const failure = outcomeError(failures ?? []);
-  if (failure) return classified(failure, exit);
+  // Vitest leaves 1 behind failed tests; anything else means that the worker did not end as it should.
+  if (failure) return classified(failure, code === 0 || code === 1 ? exit : 3);
   if (transport) return classified(transport, 3);
   if (code !== 0) return classified(new Error(`${runFailed} (exit code ${code})`), 3);
   // Exit code 0 alone proves nothing: project code can exit before any test runs.
@@ -191,6 +192,8 @@ function waitForVitest(
       signal.removeEventListener('abort', cancel);
       const failure = runError(code, failures, { transport, exit });
       if (signal.aborted) fail(signal.reason);
+      else if (refused && failure)
+        fail(new AggregateError([refused, failure], 'Vitest execution and shutdown failed'));
       else if (refused ?? failure) fail(refused ?? failure);
       else done();
     });

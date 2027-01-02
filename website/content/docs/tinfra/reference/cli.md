@@ -43,7 +43,7 @@ Run commands from the directory containing `tinfra.config.ts`, except when using
 | 3           | A resource, its release or Tinfra failed, or a worker never confirmed its result            |
 | 130         | You cancelled it, with `SIGINT` or `SIGTERM`                                                |
 
-A test file that does not compile counts as a failed test, so it exits with 1. Every other command exits with 0, with 1 when it fails, or with 130 when it is interrupted.
+A test file that does not compile counts as a failed test, so it exits with 1. Tinfra notices a lost worker only after the first Tinfra test of its file is registered: with `node:test`, a file that ends with 0 before that still exits with 0. Every other command exits with 0, with 1 when it fails, or with 130 when it is interrupted.
 
 An error prints its message and one `caused by:` line per cause. Of an error that Tinfra did not create, only its name, code and position are printed, because its message can hold a secret:
 

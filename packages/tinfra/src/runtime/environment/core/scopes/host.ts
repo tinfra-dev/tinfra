@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { TinfraError } from '../../../errors';
+import { categoryOf, TinfraError } from '../../../errors';
 import { serveRun, tellHost } from '../../../execution/runners/exchange';
 import type { Reports, Told } from '../../../execution/runners/exchange';
 import { acquire, missingIn, scopedPlan } from '../hosting';
@@ -166,7 +166,7 @@ export function fileReporter(connection: () => string | undefined) {
       try {
         await work();
       } catch (error) {
-        await tell({ kind: 'failed', diagnostic: TinfraError.diagnose(error) });
+        await tell({ kind: 'failed', category: categoryOf(error) });
         throw error;
       }
     },

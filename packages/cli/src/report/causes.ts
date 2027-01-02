@@ -11,11 +11,10 @@ const isAggregate = (error: unknown) => chain(error).includes(AggregateError.pro
 function links(error: unknown): unknown[] {
   if (!isError(error)) return [];
   const errors = isAggregate(error) ? field(error, 'errors') : undefined;
-  const members = chain(errors).includes(Array.prototype)
-    ? Array.from({ length: MAX_DEPTH }, (_, index) => field(errors, index)).filter(
-        (member) => member !== undefined,
-      )
-    : [];
+  const length = chain(errors).includes(Array.prototype) ? Number(field(errors, 'length')) : 0;
+  const members = Array.from({ length: Math.min(length, MAX_DEPTH) }, (_, index) =>
+    field(errors, index),
+  );
   const cause = field(error, 'cause');
   return cause === undefined ? members : [cause, ...members];
 }

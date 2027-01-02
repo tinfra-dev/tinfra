@@ -101,3 +101,19 @@ it('runs an override over a package.json and a tsconfig.json that cannot be read
   await run('node:test', 'build');
   await readFile(join(cwd, 'built'));
 }, 60_000);
+
+it('asks for 3 when Vitest also fails to close after an override was refused', async () => {
+  await writeFile(
+    join(cwd, 'vitest.config.mjs'),
+    `export default {
+  resolve: { alias: { '#out': new URL('./.tinfra/contracts', import.meta.url).pathname } },
+  plugins: [{ name: 'closing', configureVitest({ vitest }) {
+    vitest.onClose(() => { throw new Error('teardown'); });
+  } }],
+};
+`,
+  );
+  const error: unknown = await run('vitest', 'build').catch((thrown: unknown) => thrown);
+  expect(error).toBeInstanceOf(AggregateError);
+  expect(Object.getOwnPropertyDescriptor(error, Symbol.for('tinfra.exitCode'))?.value).toBe(3);
+}, 60_000);

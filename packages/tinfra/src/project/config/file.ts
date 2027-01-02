@@ -60,8 +60,12 @@ function explained(error: unknown): unknown {
   );
 }
 
-const isMissingSchema = (error: unknown) =>
-  error instanceof Error && error.cause instanceof Error && MISSING.test(error.cause.message);
+const isMissingSchema = (error: unknown) => {
+  if (!(error instanceof Error)) return false;
+  // Read as data: a `cause` getter of the user's error must not replace the failure.
+  const cause: unknown = Object.getOwnPropertyDescriptor(error, 'cause')?.value;
+  return cause instanceof Error && MISSING.test(cause.message);
+};
 
 async function bundled(file: string, cwd: string): Promise<unknown> {
   const env = { command: 'serve', mode: 'test' } as const;

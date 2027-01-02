@@ -49,7 +49,7 @@ async function runTests(
   } catch (error) {
     failure = { error };
   }
-  const { failures, unclosed } = reportedBy(host);
+  const { category, unclosed } = reportedBy(host);
   if (unclosed && !options.signal?.aborted)
     throw classified(
       new Error('A test process ended before confirming its results and closure', {
@@ -57,7 +57,7 @@ async function runTests(
       }),
       3,
     );
-  if (failure) throw classified(failure.error, 1, failures);
+  if (failure) throw classified(failure.error, 1, category);
 }
 
 /**

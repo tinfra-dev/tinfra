@@ -2,10 +2,9 @@ import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { createServer } from 'node:http';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import { Effect, Option } from 'effect';
-import { TinfraError } from '../../../errors';
+import { higher, TinfraError, type Category } from '../../../errors';
 import type { CloseOptions, SessionOutputs } from '../../../environment/types';
 import { maxBodyBytes, readReport, readRequest, readWatch, routes, version } from './protocol';
-import type { Reported } from './protocol';
 
 /** What a host serves. `close` releases it and rejects what is still being acquired. */
 export interface Source {
@@ -17,7 +16,8 @@ export interface Source {
 
 /** What the workers told about their test files. */
 export interface Reports {
-  readonly failures: readonly Reported[];
+  /** The highest category of the failures of the files; see `categoryOf`. */
+  readonly category: Category;
   /** Some file opened and never said that it closed. */
   readonly unclosed: boolean;
 }
@@ -39,7 +39,7 @@ interface Run {
   readonly source: Source;
   /** The workers that wait to be told that the run failed. */
   readonly watching: Set<Reply>;
-  readonly failures: Reported[];
+  category: Category;
   readonly open: Set<string>;
   expired: boolean;
 }
@@ -116,15 +116,13 @@ function read(run: Run, route: string, body: string): Asked | undefined {
   return value?.run === run.id ? value : undefined;
 }
 
-const maxReports = 100;
-
 /** Keeps a valid report; anything else is refused and changes nothing. */
 function receive(run: Run, body: string, response: ServerResponse): void {
   const told = Option.getOrUndefined(readReport(body));
   if (told?.run !== run.id) return refuse(response, 400);
   const { event } = told;
   if (event.kind === 'failed') {
-    if (run.failures.length < maxReports) run.failures.push(event.diagnostic);
+    run.category = higher(run.category, event.category);
   } else if (event.kind === 'open') run.open.add(event.owner);
   else run.open.delete(event.owner);
   return refuse(response, 204);
@@ -194,7 +192,7 @@ export async function serveRun(
     authorization: Buffer.from(`Bearer ${token}`),
     source,
     watching: new Set(),
-    failures: [],
+    category: 0,
     open: new Set(),
     expired: false,
   };
@@ -213,7 +211,7 @@ export async function serveRun(
   if (signal?.aborted) abort();
   const connection = JSON.stringify({ version, port, run: run.id, token });
   const reports = () => ({
-    failures: [...run.failures],
+    category: run.category,
     unclosed: run.open.size > 0,
   });
   return { connection, reports, close, [Symbol.asyncDispose]: () => close() };

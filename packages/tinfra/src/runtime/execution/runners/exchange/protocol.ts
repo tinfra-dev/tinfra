@@ -38,33 +38,15 @@ const reply = Schema.Union([
   }),
 ]);
 
-/** The part of a `Diagnostic` that the host reads; the rest of what arrives is dropped. */
-export interface Reported {
-  readonly version: 1;
-  readonly kind: 'tinfra' | 'check' | 'unknown';
-  readonly code?: string;
-  readonly causes: readonly Reported[];
-  readonly cleanup: readonly Reported[];
-}
-
-const nodes = Schema.Array(Schema.suspend((): Schema.Codec<Reported> => reported)).check(
-  Schema.isMaxLength(16),
-);
-const reported: Schema.Codec<Reported> = Schema.Struct({
-  version: Schema.Literal(1),
-  kind: Schema.Literals(['tinfra', 'check', 'unknown']),
-  code: Schema.optionalKey(Schema.String.check(Schema.isPattern(/^[\w.:-]{1,64}$/))),
-  causes: nodes,
-  cleanup: nodes,
-});
-
-// A worker tells that its file opened and closed, and what failed in it.
 const event = Schema.Union([
   Schema.Struct({
     kind: Schema.Literals(['open', 'closed']),
     owner: Schema.String,
   }),
-  Schema.Struct({ kind: Schema.Literal('failed'), diagnostic: reported }),
+  Schema.Struct({
+    kind: Schema.Literal('failed'),
+    category: Schema.Literals([0, 1, 2, 3]),
+  }),
 ]);
 const report = Schema.Struct({ ...head, event });
 

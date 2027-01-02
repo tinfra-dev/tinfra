@@ -28,7 +28,11 @@ export default tinfra
   .bind('db', db())
   .bind('dead', db('start'))
   .bind('stuck', db('stop'))
-  .bind('idle', { ...db(), expect: { used: () => false } });
+  .bind('idle', { ...db(), expect: { used: () => false } })
+  .value('leaky', () => 1, {
+    scope: 'suite',
+    dispose: () => { throw new Error('password=hunter2'); },
+  });
 `;
 const head = `import project from './project.mjs';
 const test = project.test(runner);
@@ -44,6 +48,8 @@ const cases = {
     3,
     "test('fails', { needs: ['stuck'] }, () => { throw new Error('assertion-text'); });",
   ],
+  unnamed: [2, "test('asks', (values) => values);"],
+  disposal: [3, "test('passes', { needs: ['leaky'] }, () => {});"],
   exit: [3, "test('leaves', { needs: ['db'] }, () => process.reallyExit(0));"],
 } as const;
 
@@ -85,9 +91,10 @@ describe.each(Object.keys(runners))('tinfra test with %s', (runner) => {
       expect(result.status, output).toBe(code);
       if (name === 'release') expect(output).toContain('assertion-text');
       // Only the runner itself may print the failure of the resource; the CLI never does.
-      expect(result.stderr.split('\n').filter((line) => line.startsWith('[error]'))).not.toContain(
-        expect.stringContaining('hunter2'),
-      );
+      const said = result.stderr
+        .split('\n')
+        .filter((line) => /^(\[error\]| +caused by:)/.test(line));
+      expect(said.join('\n')).not.toContain('hunter2');
     },
     60_000,
   );
@@ -95,14 +102,28 @@ describe.each(Object.keys(runners))('tinfra test with %s', (runner) => {
   it('exits with 130 when it is cancelled', async () => {
     const child = spawn(process.execPath, args(runner, 'hang'), { cwd, stdio: 'ignore' });
     const closed = new Promise((done) => child.once('close', done));
-    await vi.waitFor(
-      () => expect(existsSync(join(cwd, `${file(runner, 'hang')}.started`))).toBe(true),
-      {
-        timeout: 30_000,
-        interval: 50,
-      },
-    );
-    child.kill('SIGINT');
-    expect(await closed).toBe(130);
+    try {
+      await vi.waitFor(
+        () => expect(existsSync(join(cwd, `${file(runner, 'hang')}.started`))).toBe(true),
+        { timeout: 30_000, interval: 50 },
+      );
+      child.kill('SIGINT');
+      expect(await closed).toBe(130);
+    } finally {
+      // Does nothing to a child that has ended; one that has not must not outlive the test.
+      child.kill('SIGINT');
+      const stuck = setTimeout(() => child.kill('SIGKILL'), 10_000);
+      await closed;
+      clearTimeout(stuck);
+    }
   }, 60_000);
 });
+
+it('classifies the run also when `--verbose` stands before `test`', () => {
+  const [, ...rest] = args('vitest', 'infrastructure');
+  const result = spawnSync(process.execPath, [bin, '--verbose', ...rest], {
+    cwd,
+    encoding: 'utf8',
+  });
+  expect(result.status, result.stderr).toBe(3);
+}, 60_000);

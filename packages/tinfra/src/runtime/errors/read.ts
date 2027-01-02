@@ -27,7 +27,11 @@ export function field(value: unknown, key: PropertyKey): unknown {
 export const tagsOf = (value: unknown): readonly unknown[] =>
   chain(value)
     .slice(1)
-    .flatMap((prototype): unknown => Object.getOwnPropertyDescriptor(prototype, TAG)?.value ?? []);
+    .flatMap((prototype) => {
+      const tag: unknown = Object.getOwnPropertyDescriptor(prototype, TAG)?.value;
+      // Anything else is not a tag of ours, and flattening an array would run its getters.
+      return typeof tag === 'string' ? [tag] : [];
+    });
 
 /** At most `max` members of an array, and whether it has more. */
 export function members(value: unknown, max: number) {

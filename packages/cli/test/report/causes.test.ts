@@ -64,8 +64,10 @@ it('shows only the name and a plain code of an error that Tinfra did not create'
 });
 
 it('says the type of a cause that is not an Error, and reads nothing of it', () => {
+  let calls = 0;
   const hostile = {
     toString: () => {
+      calls += 1;
       throw new Error('read');
     },
   };
@@ -74,8 +76,18 @@ it('says the type of a cause that is not an Error, and reads nothing of it', () 
     expect(describeError(ours('down', cause))).toBe(
       `down\n  caused by: a value of type ${typeof cause}`,
     );
-  const proxy = new Proxy(new Error('hunter2'), { get: trap, getPrototypeOf: trap });
+  const counted = () => {
+    calls += 1;
+    return trap();
+  };
+  const proxy = new Proxy(new Error('hunter2'), {
+    get: counted,
+    getPrototypeOf: counted,
+    getOwnPropertyDescriptor: counted,
+    has: counted,
+  });
   expect(describeError(ours('down', proxy))).toBe('down\n  caused by: a value of type object');
+  expect(calls).toBe(0);
 });
 
 it('masks URL credentials and bearer tokens, and adds only the frames of Tinfra with --verbose', () => {
@@ -89,4 +101,31 @@ it('masks URL credentials and bearer tokens, and adds only the frames of Tinfra 
   const verbose = describeError(error, true);
   expect(verbose).toMatch(/\n {4}at /);
   expect(verbose.split('caused by: Error')[1]).not.toContain('\n');
+});
+
+it('keeps a member of an AggregateError that is undefined', () => {
+  expect(describeError(ours('down', new AggregateError([undefined], 'x')))).toContain(
+    '    caused by: a value of type undefined',
+  );
+});
+
+it('masks a URL password that has an apostrophe', () => {
+  expect(describeError(ours("no https://user:hun'ter2@host.invalid/x"))).toBe(
+    'no https://***@host.invalid/x',
+  );
+});
+
+it('still describes the failure when `Error.prepareStackTrace` throws', () => {
+  const before: unknown = Reflect.get(Error, 'prepareStackTrace');
+  const error = new Error('hunter2');
+  Reflect.set(Error, 'prepareStackTrace', () => {
+    throw new Error('formatter');
+  });
+  try {
+    // Bun formats a stack when the error is made, so there it keeps its place.
+    expect(describeError(error)).toMatch(/^Error(?: at \S+)?$/);
+  } finally {
+    // Assigned back, not deleted: Bun keeps the hook of a deleted property.
+    Reflect.set(Error, 'prepareStackTrace', before);
+  }
 });

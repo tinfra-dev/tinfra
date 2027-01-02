@@ -66,7 +66,6 @@ process.on('message', async (message) => {
   } catch (error) {
     failures.push(error);
     // Vitest prints its own test failures; what fails before or around them only reaches us.
-    if (error?.message !== 'Vitest test run failed') console.error(error);
   }
   for (const cleanup of [() => cancellation, () => runner?.close()]) {
     try {

@@ -17,12 +17,18 @@ const native: unknown = Reflect.get(
 );
 
 function stackOf(error: object): string {
-  const own = Object.getOwnPropertyDescriptor(error, 'stack');
-  if (!own) return '';
-  if ('value' in own) return typeof own.value === 'string' ? own.value : '';
-  const safe = Reflect.get(own, 'get') === native && typeof field(error, 'name') === 'string';
-  const stack: unknown = safe ? own.get?.call(error) : undefined;
-  return typeof stack === 'string' ? stack : '';
+  try {
+    // Under Bun the descriptor itself formats the stack, so it can throw too.
+    const own = Object.getOwnPropertyDescriptor(error, 'stack');
+    if (!own) return '';
+    if ('value' in own) return typeof own.value === 'string' ? own.value : '';
+    const safe = Reflect.get(own, 'get') === native && typeof field(error, 'name') === 'string';
+    const stack: unknown = safe ? own.get?.call(error) : undefined;
+    return typeof stack === 'string' ? stack : '';
+  } catch {
+    // The user's `Error.prepareStackTrace` threw: no stack, and the failure is still told.
+    return '';
+  }
 }
 
 export const isError = (value: unknown): value is object =>

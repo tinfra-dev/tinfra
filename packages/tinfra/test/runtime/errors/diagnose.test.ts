@@ -1,8 +1,7 @@
 // The built package stands for a second installed copy.
 import { TinfraError as Installed } from 'tinfra';
 import { expect, it } from 'vitest';
-import { codeOf } from '../../../src/project/test-run/exit';
-import { TinfraError } from '../../../src/runtime/errors';
+import { categoryOf, TinfraError } from '../../../src/runtime/errors';
 import { ResourceError } from '../../../src/runtime/execution/errors';
 import { CheckError } from '../../../src/protocols/checks/errors';
 
@@ -68,7 +67,7 @@ it('lists a failed release apart from the assertion that stays first', () => {
   const found = TinfraError.diagnose(both);
   expect(found.cleanup).toMatchObject([{ code: 'resource_failed', context: { id: 'db' } }]);
   expect(found.causes).toHaveLength(1);
-  expect(codeOf(found)).toBe(3);
+  expect(categoryOf(both)).toBe(3);
 });
 
 it('projects a check with its finding, and recognizes another installed copy', () => {
@@ -89,5 +88,5 @@ it('projects a check with its finding, and recognizes another installed copy', (
     code: 'check_incomplete',
     report: { verdict: 'incomplete', reason: 'https://***@host' },
   });
-  expect(codeOf(found)).toBe(1);
+  expect(categoryOf(check)).toBe(1);
 });

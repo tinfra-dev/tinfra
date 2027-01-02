@@ -61,8 +61,13 @@ function fromStack(error: object): string | undefined {
  */
 export function positionOf(error: object): string | undefined {
   const recorded = field(error, Symbol.for('tinfra.position'));
-  if (recorded === undefined) return fromStack(error);
-  return written(field(recorded, 'file'), field(recorded, 'line'), field(recorded, 'column'));
+  try {
+    if (recorded === undefined) return fromStack(error);
+    return written(field(recorded, 'file'), field(recorded, 'line'), field(recorded, 'column'));
+  } catch {
+    // The file cannot be read any more: nothing about it is certain.
+    return undefined;
+  }
 }
 
 /** The short code that the loader recorded for an error of the bundler. */
